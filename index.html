@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tap Counter</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c1b1a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --ink: #1c1b1a;
+    --paper: #f4f1ea;
+    --accent: #d85a30;
+    --accent-dim: #f0997b;
+    --success: #3b6d11;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--ink);
+  }
+
+  #topBar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: calc(14px + env(safe-area-inset-top)) 20px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 5;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 90px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.45;
+    margin-bottom: 2px;
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #pauseBtn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    opacity: 0.6;
+    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  #pauseBtn:active {
+    transform: scale(0.92);
+  }
+
+  #goalWrap {
+    cursor: pointer;
+  }
+
+  #goalInput {
+    width: 90px;
+    font-size: 20px;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    border: none;
+    border-bottom: 1.5px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    outline: none;
+    display: none;
+    -moz-appearance: textfield;
+  }
+
+  #goalInput::-webkit-outer-spin-button,
+  #goalInput::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  #tapZone {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  #label {
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+    opacity: 0.45;
+    margin-bottom: 8px;
+  }
+
+  #count {
+    font-size: 23vw;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.06s ease-out;
+  }
+
+  #count.bump {
+    transform: scale(1.08);
+  }
+
+  #count.goalmet {
+    color: var(--success);
+  }
+
+  #progressTrack {
+    width: 56vw;
+    max-width: 260px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(28, 27, 26, 0.1);
+    margin-top: 16px;
+    overflow: hidden;
+  }
+
+  #progressFill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.15s ease-out;
+  }
+
+  #progressFill.goalmet {
+    background: var(--success);
+  }
+
+  #hint {
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--ink);
+    opacity: 0.4;
+  }
+
+  #pausedOverlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  #pausedOverlay span {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 8px 18px;
+    border-radius: 999px;
+    opacity: 0.9;
+  }
+
+  body.paused #pausedOverlay {
+    display: flex;
+  }
+
+  body.paused #count,
+  body.paused #ring {
+    opacity: 0.35;
+  }
+
+  #resetBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 24px calc(18px + env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: center;
+    background: linear-gradient(to top, var(--paper) 60%, transparent);
+  }
+
+  #resetBtn {
+    appearance: none;
+    border: none;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 14px 36px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  #resetBtn:active {
+    transform: scale(0.96);
+  }
+
+  #ring {
+    position: absolute;
+    width: 60vw;
+    height: 60vw;
+    max-width: 320px;
+    max-height: 320px;
+    border-radius: 50%;
+    border: 2px solid var(--accent-dim);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #ring.ping {
+    animation: ping 0.35s ease-out;
+  }
+
+  @keyframes ping {
+    0%   { opacity: 0.5; transform: scale(0.85); }
+    100% { opacity: 0; transform: scale(1.15); }
+  }
+</style>
+</head>
+<body>
+
+<div id="topBar">
+  <div class="stat">
+    <div class="stat-label">Time</div>
+    <div class="stat-value" id="timer">00:00</div>
+  </div>
+
+  <button id="pauseBtn" aria-label="Pause stopwatch">
+    <svg id="pauseIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+    <svg id="playIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none"><polygon points="6,4 20,12 6,20"></polygon></svg>
+  </button>
+
+  <div class="stat" id="goalWrap">
+    <div class="stat-label">Goal</div>
+    <div class="stat-value" id="goalValue">500</div>
+    <input id="goalInput" type="number" inputmode="numeric" min="1" />
+  </div>
+</div>
+
+<div id="tapZone">
+  <div id="ring"></div>
+  <div id="label">Tap anywhere to count</div>
+  <div id="count">0</div>
+  <div id="progressTrack"><div id="progressFill"></div></div>
+  <div id="hint">Reset button below clears it</div>
+</div>
+
+<div id="pausedOverlay"><span>Paused</span></div>
+
+<div id="resetBar">
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+  let count = 0;
+  let goal = 500;
+  let running = true;
+  let elapsedMs = 0;
+  let lastTick = Date.now();
+
+  const countEl = document.getElementById('count');
+  const tapZone = document.getElementById('tapZone');
+  const ring = document.getElementById('ring');
+  const resetBtn = document.getElementById('resetBtn');
+  const timerEl = document.getElementById('timer');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const pauseIcon = document.getElementById('pauseIcon');
+  const playIcon = document.getElementById('playIcon');
+  const goalWrap = document.getElementById('goalWrap');
+  const goalValue = document.getElementById('goalValue');
+  const goalInput = document.getElementById('goalInput');
+  const progressFill = document.getElementById('progressFill');
+
+  function formatTime(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? pad(h) + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
+  }
+
+  function tick() {
+    if (running) {
+      const now = Date.now();
+      elapsedMs += now - lastTick;
+      lastTick = now;
+      timerEl.textContent = formatTime(elapsedMs);
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  function bump() {
+    countEl.classList.remove('bump');
+    void countEl.offsetWidth;
+    countEl.classList.add('bump');
+
+    ring.classList.remove('ping');
+    void ring.offsetWidth;
+    ring.classList.add('ping');
+
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+
+  function updateProgress() {
+    const pct = Math.min(100, (count / goal) * 100);
+    progressFill.style.width = pct + '%';
+    const met = count >= goal;
+    progressFill.classList.toggle('goalmet', met);
+    countEl.classList.toggle('goalmet', met);
+  }
+
+  function increment() {
+    if (!running) return;
+    count += 1;
+    countEl.textContent = count;
+    bump();
+    updateProgress();
+  }
+
+  tapZone.addEventListener('click', increment);
+
+  resetBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    count = 0;
+    elapsedMs = 0;
+    lastTick = Date.now();
+    countEl.textContent = count;
+    timerEl.textContent = formatTime(0);
+    updateProgress();
+    if (navigator.vibrate) navigator.vibrate([10, 30, 10]);
+  });
+
+  pauseBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    running = !running;
+    lastTick = Date.now();
+    document.body.classList.toggle('paused', !running);
+    pauseIcon.style.display = running ? '' : 'none';
+    playIcon.style.display = running ? 'none' : '';
+    if (navigator.vibrate) navigator.vibrate(8);
+  });
+
+  goalWrap.addEventListener('click', function (e) {
+    e.stopPropagation();
+    goalValue.style.display = 'none';
+    goalInput.style.display = 'block';
+    goalInput.value = goal;
+    goalInput.focus();
+    goalInput.select();
+  });
+
+  goalInput.addEventListener('click', function (e) {
+    e.stopPropagation();
+  });
+
+  function commitGoal() {
+    const val = parseInt(goalInput.value, 10);
+    if (!isNaN(val) && val > 0) {
+      goal = val;
+      goalValue.textContent = goal;
+      updateProgress();
+    }
+    goalInput.style.display = 'none';
+    goalValue.style.display = '';
+  }
+
+  goalInput.addEventListener('blur', commitGoal);
+  goalInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      goalInput.blur();
+    }
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js');
+    });
+  }
+</script>
+
+</body>
+</html>
